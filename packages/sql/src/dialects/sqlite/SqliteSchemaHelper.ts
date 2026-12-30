@@ -735,6 +735,9 @@ export class SqliteSchemaHelper extends SchemaHelper {
       Utils.hasObjectKeys(diff.removedChecks) ||
       Utils.hasObjectKeys(diff.changedChecks) ||
       (this.options.createForeignKeyConstraints && Utils.hasObjectKeys(diff.changedForeignKeys)) ||
+      // sqlite can only drop a foreign key by rebuilding the table, `removedForeignKeys` omits those to a removed table
+      Utils.getObjectKeysSize(diff.fromTable.getForeignKeys()) >
+        Utils.getObjectKeysSize(diff.toTable.getForeignKeys()) ||
       Utils.hasObjectKeys(diff.changedColumns) ||
       // sqlite cannot add a column with a non-constant default or a stored generated column
       Object.values(diff.addedColumns).some(
