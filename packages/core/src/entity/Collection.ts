@@ -1008,7 +1008,9 @@ export class Collection<T extends object, O extends object = object> {
 
     if (this.property.kind === ReferenceKind.MANY_TO_MANY) {
       if (this.shouldPropagateToCollection(collection, method)) {
-        collection[method as 'add'](this.owner);
+        // `remove()` is not allowed on an uninitialized collection
+        const skipCheck = method === 'remove' && !collection.isInitialized();
+        collection[(skipCheck ? 'removeWithoutPropagation' : method) as 'add'](this.owner);
       }
     } else if (this.property.kind === ReferenceKind.ONE_TO_MANY && method !== 'takeSnapshot') {
       const prop2 = this.property.targetMeta!.properties[mappedBy];
@@ -1052,7 +1054,8 @@ export class Collection<T extends object, O extends object = object> {
       case 'add':
         return !collection.contains(this.owner, false);
       case 'remove':
-        return collection.isInitialized() && collection.contains(this.owner, false);
+        // an uninitialized collection matters only when it has changes to flush
+        return (collection.isInitialized() || collection.isDirty()) && collection.contains(this.owner, false);
       case 'takeSnapshot':
         return collection.isDirty();
     }
