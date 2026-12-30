@@ -729,12 +729,19 @@ export class SqliteSchemaHelper extends SchemaHelper {
   override alterTable(diff: TableDifference, safe?: boolean): string[] {
     const ret: string[] = [];
     const [schemaName, tableName] = this.splitTableName(diff.name);
+    // `removedForeignKeys` omits those to a removed table
+    const fkColumns = Object.values(diff.toTable.getForeignKeys()).flatMap(fk => fk.columnNames);
+    const dropsForeignKey = Object.values(diff.fromTable.getForeignKeys()).some(
+      fk => !fk.columnNames.every(column => fkColumns.includes(column)),
+    );
 
     if (
       Utils.hasObjectKeys(diff.addedChecks) ||
       Utils.hasObjectKeys(diff.removedChecks) ||
       Utils.hasObjectKeys(diff.changedChecks) ||
       (this.options.createForeignKeyConstraints && Utils.hasObjectKeys(diff.changedForeignKeys)) ||
+      // sqlite can only drop a foreign key by rebuilding the table
+      (!safe && dropsForeignKey) ||
       Utils.hasObjectKeys(diff.changedColumns) ||
       // sqlite cannot add a column with a non-constant default or a stored generated column
       Object.values(diff.addedColumns).some(
